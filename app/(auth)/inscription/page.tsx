@@ -1,6 +1,7 @@
 import { mobileBadge, mobileText, mobileTitle } from "@/components/auth/rhythm";
 import type { Metadata } from "next";
 import { AuthShell } from "@/components/auth/AuthShell";
+import { GuestOnly } from "@/components/auth/Guards";
 import { OnboardingShowcase } from "@/components/auth/OnboardingShowcase";
 import { SignupForm } from "@/components/auth/SignupForm";
 import { stepBadge } from "@/lib/onboarding";
@@ -35,6 +36,7 @@ export default function InscriptionPage() {
         </>
       }
     >
+      <GuestOnly />
       <SignupForm />
     </AuthShell>
   );

@@ -1,65 +1,58 @@
 "use client";
 
-import { formHeading, formStack, formSubtitle, formTitle } from "./rhythm";
-import { useState, type FormEvent } from "react";
+import { useState, useTransition, type FormEvent } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Stagger, StaggerItem } from "@/components/motion/Reveal";
 import { CheckIcon } from "@/components/landing/icons";
+import { signInAction } from "@/lib/actions/auth";
+import { signInSchema } from "@/lib/validation/auth";
+import { fieldErrors } from "@/lib/validation/errors";
 import { AuthField } from "./AuthField";
+import { FormError } from "./FormError";
 import { PasswordField } from "./PasswordField";
+import { formHeading, formStack, formSubtitle, formTitle } from "./rhythm";
 import { SubmitButton, textLink } from "./SubmitButton";
-import { EMAIL_RE } from "./validation";
 
-type Errors = { email?: string; password?: string };
-
-function validate(email: string, password: string): Errors {
-  const errors: Errors = {};
-  if (!email.trim()) errors.email = "Entrez votre adresse e-mail.";
-  else if (!EMAIL_RE.test(email.trim())) errors.email = "Entrez une adresse e-mail valide.";
-  if (!password) errors.password = "Entrez votre mot de passe.";
-  return errors;
-}
+type Field = "email" | "password";
 
 export function LoginForm() {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [remember, setRemember] = useState(true);
+  const [rememberMe, setRememberMe] = useState(true);
   const [submitted, setSubmitted] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [serverErrors, setServerErrors] = useState<Partial<Record<Field, string>>>({});
+  const [formError, setFormError] = useState<string>();
+  const [pending, startTransition] = useTransition();
 
-  // Errors appear after the first submit, then follow the user's typing.
-  const errors = submitted ? validate(email, password) : {};
+  // Client errors (same schema as the server) appear after the first submit and follow typing.
+  const values = { email, password, rememberMe };
+  const clientErrors = submitted ? fieldErrors<Field>(signInSchema.safeParse(values).error) : {};
+  const errors = { ...serverErrors, ...clientErrors };
 
-  async function onSubmit(e: FormEvent<HTMLFormElement>) {
+  function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setSubmitted(true);
-    const found = validate(email, password);
+    setServerErrors({});
+    setFormError(undefined);
+    const found = fieldErrors<Field>(signInSchema.safeParse(values).error);
     if (found.email || found.password) {
       document.getElementById(found.email ? "email" : "password")?.focus();
       return;
     }
-
-    setLoading(true);
-    // TODO(auth): replace with Auth.js, e.g.
-    //   await signIn("credentials", { email, password, remember, redirectTo: "/app" })
-    // and show "E-mail ou mot de passe incorrect." on failure.
-    void remember;
-    await new Promise((r) => setTimeout(r, 700));
-    router.push("/app");
+    startTransition(async () => {
+      // On success the action redirects (/app, or /bienvenue/boutique without a shop).
+      const res = await signInAction(values);
+      if (res?.fieldErrors) setServerErrors(res.fieldErrors as Partial<Record<Field, string>>);
+      if (res?.error) setFormError(res.error);
+    });
   }
 
   return (
-    <form noValidate onSubmit={onSubmit} className="w-full max-w-100" aria-busy={loading}>
+    <form noValidate onSubmit={onSubmit} className="w-full max-w-100" aria-busy={pending}>
       <Stagger trigger="load" gap={0.06} delay={0.1} className={formStack}>
         <StaggerItem className={formHeading}>
-          <h1 className={formTitle}>
-            Bon retour parmi nous
-          </h1>
-          <p className={formSubtitle}>
-            Connectez-vous pour voir vos messages et vos commandes.
-          </p>
+          <h1 className={formTitle}>Bon retour parmi nous</h1>
+          <p className={formSubtitle}>Connectez-vous pour voir vos messages et vos commandes.</p>
         </StaggerItem>
 
         <StaggerItem>
@@ -88,6 +81,7 @@ export function LoginForm() {
             error={errors.password}
             onChange={(e) => setPassword(e.target.value)}
             labelAside={
+              // TODO(auth): /mot-de-passe-oublie page (authClient.requestPasswordReset), once e-mails are sent.
               <Link href="#" className={`hidden text-sm lg:inline ${textLink}`}>
                 Mot de passe oublié ?
               </Link>
@@ -102,9 +96,9 @@ export function LoginForm() {
           <label className="inline-flex min-h-11 cursor-pointer items-center gap-2.5 text-sm text-ink-subtle">
             <input
               type="checkbox"
-              name="remember"
-              checked={remember}
-              onChange={(e) => setRemember(e.target.checked)}
+              name="rememberMe"
+              checked={rememberMe}
+              onChange={(e) => setRememberMe(e.target.checked)}
               className="peer sr-only"
             />
             <span
@@ -117,8 +111,9 @@ export function LoginForm() {
           </label>
         </StaggerItem>
 
-        <StaggerItem>
-          <SubmitButton loading={loading} loadingLabel="Connexion…">
+        <StaggerItem className="flex flex-col gap-3">
+          <FormError message={formError} />
+          <SubmitButton loading={pending} loadingLabel="Connexion…">
             Se connecter
           </SubmitButton>
         </StaggerItem>

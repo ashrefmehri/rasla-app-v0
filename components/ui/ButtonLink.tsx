@@ -18,10 +18,16 @@ const sizes: Record<Size, string> = {
   xl: "min-h-14 px-7.5 text-[17px]",
 };
 
-type Props = ComponentProps<"a"> & { href: string; variant?: Variant; size?: Size };
+type Props = ComponentProps<"a"> & {
+  href: string;
+  variant?: Variant;
+  size?: Size;
+  /** Plain <a> (full page load), e.g. for route handlers like /api/facebook/connect. */
+  native?: boolean;
+};
 
 /**
- * Pill link-button. Internal paths ("/…") use next/link.
+ * Pill link-button. Internal paths ("/…") use next/link unless `native`.
  * Hover lifts by 2px (transform only); color swaps instantly.
  */
 export function ButtonLink({
@@ -29,10 +35,11 @@ export function ButtonLink({
   size = "md",
   className = "",
   href,
+  native = false,
   ...props
 }: Props) {
   const cls = `inline-flex cursor-pointer items-center justify-center gap-2.5 rounded-full font-medium transition-transform duration-200 hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0 ${variants[variant]} ${sizes[size]} ${className}`;
-  return href.startsWith("/") ? (
+  return href.startsWith("/") && !native ? (
     <Link href={href} className={cls} {...props} />
   ) : (
     <a href={href} className={cls} {...props} />

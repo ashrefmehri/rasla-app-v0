@@ -1,6 +1,7 @@
 import { mobileBadge, mobileText, mobileTitle } from "@/components/auth/rhythm";
 import type { Metadata } from "next";
 import { AuthShell } from "@/components/auth/AuthShell";
+import { SignedInOnly } from "@/components/auth/Guards";
 import { OnboardingShowcase } from "@/components/auth/OnboardingShowcase";
 import { ShopForm } from "@/components/auth/ShopForm";
 import { stepBadge } from "@/lib/onboarding";
@@ -34,6 +35,7 @@ export default function BoutiquePage() {
         </>
       }
     >
+      <SignedInOnly />
       <ShopForm />
     </AuthShell>
   );

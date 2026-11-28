@@ -1,11 +1,14 @@
 "use client";
 
-import { formHeading, formStack, formSubtitle, formTitle } from "./rhythm";
-import { useState, type ChangeEvent, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
+import { useState, useTransition, type ChangeEvent, type FormEvent } from "react";
 import { Stagger, StaggerItem } from "@/components/motion/Reveal";
-import { nextStepHref, stepBadge } from "@/lib/onboarding";
+import { createShopAction } from "@/lib/actions/auth";
+import { stepBadge } from "@/lib/onboarding";
+import { fieldErrors } from "@/lib/validation/errors";
+import { shopSchema } from "@/lib/validation/shop";
 import { AuthField } from "./AuthField";
+import { FormError } from "./FormError";
+import { formHeading, formStack, formSubtitle, formTitle } from "./rhythm";
 import { SubmitButton } from "./SubmitButton";
 import { formatTnPhone } from "./validation";
 
@@ -14,23 +17,16 @@ type Values = Record<Field, string>;
 
 const ORDER: Field[] = ["ownerName", "shopName", "phone"];
 
-function validate(v: Values): Partial<Record<Field, string>> {
-  const e: Partial<Record<Field, string>> = {};
-  if (!v.ownerName.trim()) e.ownerName = "Entrez votre nom.";
-  if (!v.shopName.trim()) e.shopName = "Entrez le nom de votre boutique.";
-  const digits = v.phone.replace(/\D/g, "");
-  if (!digits) e.phone = "Entrez votre numéro de téléphone.";
-  else if (digits.length !== 8) e.phone = "Le numéro doit contenir 8 chiffres.";
-  return e;
-}
+/** Same schema as the server action (which also normalizes the phone to +216…). */
+const validate = (v: Values) => fieldErrors<Field>(shopSchema.safeParse(v).error);
 
 /** Onboarding step 2: owner name, shop name, phone. */
 export function ShopForm() {
-  const router = useRouter();
   const [values, setValues] = useState<Values>({ ownerName: "", shopName: "", phone: "" });
   const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({});
   const [submitted, setSubmitted] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [formError, setFormError] = useState<string>();
+  const [pending, startTransition] = useTransition();
 
   const all = validate(values);
   const bind = (f: Field) => ({
@@ -44,24 +40,24 @@ export function ShopForm() {
     onBlur: () => setTouched((t) => ({ ...t, [f]: true })),
   });
 
-  async function onSubmit(e: FormEvent<HTMLFormElement>) {
+  function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setSubmitted(true);
+    setFormError(undefined);
     const first = ORDER.find((f) => all[f]);
     if (first) {
       document.getElementById(first)?.focus();
       return;
     }
-
-    setLoading(true);
-    // TODO(data): create the Shop { name, ownerName, phone: "+216" + digits } for the
-    // signed-in User (Prisma, server action). See lib/onboarding.ts.
-    await new Promise((r) => setTimeout(r, 700));
-    router.push(nextStepHref("boutique"));
+    startTransition(async () => {
+      // Creates the organization (shop) and sets it active; redirects to step 3 on success.
+      const res = await createShopAction(values);
+      if (res?.error) setFormError(res.error);
+    });
   }
 
   return (
-    <form noValidate onSubmit={onSubmit} className="w-full max-w-105" aria-busy={loading}>
+    <form noValidate onSubmit={onSubmit} className="w-full max-w-105" aria-busy={pending}>
       <Stagger trigger="load" gap={0.06} delay={0.1} className={formStack}>
         <StaggerItem className={formHeading}>
           <span className="cursor-default self-start rounded-full bg-teal-100 px-3 py-1 text-[13px] font-semibold text-teal-700 select-none">
@@ -101,8 +97,9 @@ export function ShopForm() {
           />
         </StaggerItem>
 
-        <StaggerItem>
-          <SubmitButton loading={loading} loadingLabel="Enregistrement…">
+        <StaggerItem className="flex flex-col gap-3">
+          <FormError message={formError} />
+          <SubmitButton loading={pending} loadingLabel="Enregistrement…">
             Continuer
           </SubmitButton>
         </StaggerItem>

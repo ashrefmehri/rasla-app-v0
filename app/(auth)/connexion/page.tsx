@@ -1,6 +1,7 @@
 import { mobileText, mobileTitle } from "@/components/auth/rhythm";
 import type { Metadata } from "next";
 import { AuthShell } from "@/components/auth/AuthShell";
+import { GuestOnly } from "@/components/auth/Guards";
 import { LoginForm } from "@/components/auth/LoginForm";
 import { LoginShowcase } from "@/components/auth/LoginShowcase";
 
@@ -23,6 +24,7 @@ export default function ConnexionPage() {
         </>
       }
     >
+      <GuestOnly />
       <LoginForm />
     </AuthShell>
   );

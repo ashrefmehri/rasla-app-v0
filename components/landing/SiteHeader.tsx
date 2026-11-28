@@ -6,6 +6,7 @@ import { useLenis } from "lenis/react";
 import { AnimatePresence, motion, useReducedMotion, type Variants } from "motion/react";
 import { ButtonLink } from "@/components/ui/ButtonLink";
 import { ease } from "@/lib/motion";
+import { MenuGlyph } from "@/components/motion/MenuGlyph";
 import { Logo } from "./Logo";
 
 const links = [
@@ -28,18 +29,6 @@ const itemVariants: Variants = {
 };
 const noMotion: Variants = { hidden: { opacity: 0 }, show: { opacity: 1 }, exit: { opacity: 0 } };
 
-/** Three lines that morph into an X. */
-function MenuGlyph({ open, reduce }: { open: boolean; reduce: boolean }) {
-  const t = reduce ? { duration: 0 } : { duration: 0.25, ease };
-  const line = "absolute start-0 h-0.5 w-5 rounded-full bg-current";
-  return (
-    <span aria-hidden="true" className="relative block h-3.5 w-5">
-      <motion.span className={`${line} top-0`} animate={open ? { y: 6, rotate: 45 } : { y: 0, rotate: 0 }} transition={t} />
-      <motion.span className={`${line} top-1.5`} animate={{ opacity: open ? 0 : 1 }} transition={t} />
-      <motion.span className={`${line} top-3`} animate={open ? { y: -6, rotate: -45 } : { y: 0, rotate: 0 }} transition={t} />
-    </span>
-  );
-}
 
 export function SiteHeader() {
   const [scrolled, setScrolled] = useState(false);

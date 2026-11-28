@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-type Circles = "hero" | "panel" | "compact";
+type Circles = "hero" | "panel" | "compact" | "card";
 
 /** Decorative rings, positioned in logical (RTL-safe) coordinates. */
 const rings: Record<Circles, string[]> = {
@@ -12,6 +12,10 @@ const rings: Record<Circles, string[]> = {
     "-end-35 -top-45 size-150 border-white/10",
     "end-7.5 -top-12.5 size-90 border-white/10",
     "-start-50 -bottom-65 size-140 border-white/8",
+  ],
+  card: [
+    "-end-20 -top-40 size-105 border-white/10",
+    "end-30 -top-15 size-60 border-white/10",
   ],
   compact: [
     "-end-30 -top-35 size-90 border-white/12",
@@ -35,6 +39,7 @@ export function TealBackdrop({
   className?: string;
   children?: ReactNode;
   "aria-hidden"?: boolean;
+  "aria-labelledby"?: string;
 }) {
   return (
     <Tag

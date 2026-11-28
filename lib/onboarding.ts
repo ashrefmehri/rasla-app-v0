@@ -8,12 +8,71 @@
  * - Later steps attach the Facebook page, products/delivery, and the assistant settings to the Shop.
  */
 export const onboardingSteps = [
-  { id: "compte", label: "Créer votre compte", short: "Votre compte", href: "/inscription" },
-  { id: "boutique", label: "Votre boutique : nom et téléphone", short: "Votre boutique", href: "/bienvenue/boutique" },
-  { id: "facebook", label: "Connecter votre page Facebook", short: "Votre page Facebook", href: "/bienvenue/facebook" },
-  { id: "produits", label: "Ajouter vos produits et la livraison", short: "Vos produits", href: "/bienvenue/produits" },
-  { id: "assistant", label: "Tester puis activer l'assistant", short: "L'assistant", href: "/bienvenue/assistant" },
+  {
+    id: "compte",
+    label: "Créer votre compte",
+    short: "Votre compte",
+    title: "Créer votre compte",
+    description: "Votre e-mail et votre mot de passe.",
+    href: "/inscription",
+    cta: "Créer mon compte",
+    estimate: "environ 1 minute",
+  },
+  {
+    id: "boutique",
+    label: "Votre boutique : nom et téléphone",
+    short: "Votre boutique",
+    title: "Votre boutique",
+    description: "Le nom de votre boutique et votre téléphone.",
+    href: "/bienvenue/boutique",
+    cta: "Compléter",
+    estimate: "environ 1 minute",
+  },
+  {
+    id: "facebook",
+    label: "Connecter votre page Facebook",
+    short: "Votre page Facebook",
+    title: "Connecter votre page Facebook",
+    description: "Rasla lit vos messages Messenger et les commentaires de vos publications.",
+    href: "/bienvenue/facebook",
+    cta: "Connecter",
+    ctaLong: "Connecter ma page",
+    estimate: "environ 2 minutes",
+  },
+  {
+    id: "produits",
+    label: "Ajouter vos produits et la livraison",
+    short: "Vos produits",
+    title: "Ajouter vos produits et la livraison",
+    description: "Prix, tailles, stock et frais de livraison par ville.",
+    href: "/bienvenue/produits",
+    cta: "Ajouter",
+    ctaLong: "Ajouter mes produits",
+    estimate: "environ 5 minutes",
+  },
+  {
+    id: "assistant",
+    label: "Tester puis activer l'assistant",
+    short: "L'assistant",
+    title: "Tester puis activer l'assistant",
+    description: "Essayez-le vous-même avant qu'il réponde à vos clients.",
+    href: "/app/assistant",
+    cta: "Tester",
+    ctaLong: "Tester l'assistant",
+    estimate: "environ 3 minutes",
+  },
 ] as const;
+
+export type OnboardingStep = (typeof onboardingSteps)[number];
+
+/** Which steps are done, plus the derived counts. Built by getOnboardingStatus (server). */
+export type OnboardingStatus = {
+  done: Record<OnboardingStepId, boolean>;
+  doneCount: number;
+  /** First step not done yet, or null when setup is complete. */
+  current: OnboardingStep | null;
+  complete: boolean;
+};
 
 export type OnboardingStepId = (typeof onboardingSteps)[number]["id"];
 

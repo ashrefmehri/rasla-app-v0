@@ -1,32 +1,27 @@
 "use client";
 
-import { formHeading, formStack, formSubtitle, formTitle } from "./rhythm";
-import { useState, type ChangeEvent, type FormEvent } from "react";
+import { useState, useTransition, type ChangeEvent, type FormEvent } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Stagger, StaggerItem } from "@/components/motion/Reveal";
 import { CheckIcon } from "@/components/landing/icons";
-import { nextStepHref, stepBadge } from "@/lib/onboarding";
+import { signUpAction } from "@/lib/actions/auth";
+import { stepBadge } from "@/lib/onboarding";
+import { signUpSchema } from "@/lib/validation/auth";
+import { fieldErrors } from "@/lib/validation/errors";
 import { AuthField } from "./AuthField";
+import { FormError } from "./FormError";
 import { PasswordField } from "./PasswordField";
+import { formHeading, formStack, formSubtitle, formTitle } from "./rhythm";
 import { SubmitButton, textLink } from "./SubmitButton";
-import { EMAIL_RE, passwordStrength } from "./validation";
+import { passwordStrength } from "./validation";
 
-type Field = "email" | "password" | "confirm";
+type Field = "email" | "password" | "confirmPassword";
 type Values = Record<Field, string>;
 
-const ORDER: Field[] = ["email", "password", "confirm"];
+const ORDER: Field[] = ["email", "password", "confirmPassword"];
 
-function validate(v: Values): Partial<Record<Field, string>> {
-  const e: Partial<Record<Field, string>> = {};
-  if (!v.email.trim()) e.email = "Entrez votre adresse e-mail.";
-  else if (!EMAIL_RE.test(v.email.trim())) e.email = "Entrez une adresse e-mail valide.";
-  if (!v.password) e.password = "Entrez un mot de passe.";
-  else if (v.password.length < 8) e.password = "8 caractères minimum.";
-  if (!v.confirm) e.confirm = "Confirmez votre mot de passe.";
-  else if (v.confirm !== v.password) e.confirm = "Les mots de passe ne correspondent pas.";
-  return e;
-}
+/** Same schema as the server action. */
+const validate = (v: Values) => fieldErrors<Field>(signUpSchema.safeParse(v).error);
 
 /** Bar colors back up the word; the word is always shown. */
 const barColor = ["", "bg-error", "bg-warning", "bg-success", "bg-success"];
@@ -35,50 +30,57 @@ const hintColor = ["text-ink-muted", "text-error", "text-warning", "text-success
 const linkCls = "cursor-pointer text-teal-700 underline underline-offset-2";
 
 export function SignupForm() {
-  const router = useRouter();
-  const [values, setValues] = useState<Values>({ email: "", password: "", confirm: "" });
+  const [values, setValues] = useState<Values>({ email: "", password: "", confirmPassword: "" });
   const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({});
   const [submitted, setSubmitted] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [serverErrors, setServerErrors] = useState<Partial<Record<Field, string>>>({});
+  const [formError, setFormError] = useState<string>();
+  const [pending, startTransition] = useTransition();
 
   const all = validate(values);
-  const err = (f: Field) => (submitted || touched[f] ? all[f] : undefined);
+  const err = (f: Field) => (submitted || touched[f] ? all[f] : undefined) ?? serverErrors[f];
 
   const bind = (f: Field) => ({
     id: f,
     name: f,
     value: values[f],
     required: true,
-    onChange: (e: ChangeEvent<HTMLInputElement>) => setValues((v) => ({ ...v, [f]: e.target.value })),
+    onChange: (e: ChangeEvent<HTMLInputElement>) => {
+      setValues((v) => ({ ...v, [f]: e.target.value }));
+      setServerErrors((s) => ({ ...s, [f]: undefined }));
+    },
     onBlur: () => setTouched((t) => ({ ...t, [f]: true })),
   });
 
   const strength = passwordStrength(values.password);
 
   // Confirm: live match check as soon as something is typed in it.
-  const confirmTyped = values.confirm.length > 0;
-  const matches = confirmTyped && values.confirm === values.password;
+  const confirmTyped = values.confirmPassword.length > 0;
+  const matches = confirmTyped && values.confirmPassword === values.password;
 
-  async function onSubmit(e: FormEvent<HTMLFormElement>) {
+  function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setSubmitted(true);
+    setFormError(undefined);
     const first = ORDER.find((f) => all[f]);
     if (first) {
       document.getElementById(first)?.focus();
       return;
     }
-
-    setLoading(true);
-    // TODO(auth): create the User { email, passwordHash } with Auth.js + Prisma
-    // (server action: hash the password, prisma.user.create, then sign in).
-    // Show "Cette adresse e-mail est déjà utilisée." on conflict.
-    // The Shop is created at step 2 (/bienvenue/boutique). See lib/onboarding.ts.
-    await new Promise((r) => setTimeout(r, 800));
-    router.push(nextStepHref("compte"));
+    startTransition(async () => {
+      // Creates the User { email, passwordHash } and signs in; redirects to step 2 on success.
+      const res = await signUpAction(values);
+      if (res?.fieldErrors) {
+        setServerErrors(res.fieldErrors as Partial<Record<Field, string>>);
+        const f = ORDER.find((k) => res.fieldErrors?.[k]);
+        if (f) document.getElementById(f)?.focus();
+      }
+      if (res?.error) setFormError(res.error);
+    });
   }
 
   return (
-    <form noValidate onSubmit={onSubmit} className="w-full max-w-105" aria-busy={loading}>
+    <form noValidate onSubmit={onSubmit} className="w-full max-w-105" aria-busy={pending}>
       <Stagger trigger="load" gap={0.05} delay={0.1} className={formStack}>
         <StaggerItem className={formHeading}>
           <span className="cursor-default self-start rounded-full bg-teal-100 px-3 py-1 text-[13px] font-semibold text-teal-700 select-none">
@@ -134,13 +136,13 @@ export function SignupForm() {
 
         <StaggerItem>
           <PasswordField
-            {...bind("confirm")}
+            {...bind("confirmPassword")}
             label="Confirmer le mot de passe"
             autoComplete="new-password"
             hintLive
             invalid={confirmTyped && !matches}
             // Empty on submit: regular error. Once typed: the live hint below says match / no match.
-            error={!confirmTyped ? err("confirm") : undefined}
+            error={!confirmTyped ? err("confirmPassword") : undefined}
             hint={
               confirmTyped ? (
                 matches ? (
@@ -156,8 +158,9 @@ export function SignupForm() {
           />
         </StaggerItem>
 
-        <StaggerItem>
-          <SubmitButton loading={loading} loadingLabel="Création du compte…">
+        <StaggerItem className="flex flex-col gap-3">
+          <FormError message={formError} />
+          <SubmitButton loading={pending} loadingLabel="Création du compte…">
             Créer mon compte
           </SubmitButton>
         </StaggerItem>
